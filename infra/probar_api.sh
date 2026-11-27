@@ -1,12 +1,16 @@
 #!/bin/bash
 # probar_api.sh - Batería de comprobaciones de la API de la biblioteca.
-# Uso:   bash probar_api.sh http://127.0.0.1:8080        (necesita curl y jq: sudo apt install -y jq)
+# Uso:   BIB_EMAIL=... BIB_PASSWORD=... bash probar_api.sh http://127.0.0.1:8080   (necesita curl y jq)
+# aJWT: todas las peticiones van con el token del BIBLIOTECARIO (puede hacerlo todo), así que la
+# batería de aAWS sigue comprobando la lógica de negocio con la seguridad activada.
 # Crea sus propios datos de prueba (autor, libros y socios con nombres únicos), así que
 # se puede ejecutar varias veces y con cualquier estado de la base de datos.
 # Las comprobaciones marcadas [VARIANTE 3] son las propias: límite de 5 préstamos,
 # fecha límite = hoy + 30 e informe GET /api/libros/{id}/historial.
 
 BASE="${1:-http://127.0.0.1:8080}"
+BIB_EMAIL="${BIB_EMAIL:?Define BIB_EMAIL con el email del bibliotecario}"
+BIB_PASSWORD="${BIB_PASSWORD:?Define BIB_PASSWORD con su contraseña}"
 OK=0; KO=0
 CUERPO=$(mktemp); trap 'rm -f "$CUERPO"' EXIT
 SUFIJO="$(date +%s)$RANDOM"
@@ -16,7 +20,7 @@ HOY=$(date +%F)
 llamar() {
   local datos=()
   [ -n "${3:-}" ] && datos=(-H 'Content-Type: application/json' --data "$3")
-  CODIGO=$(curl -s -o "$CUERPO" -w '%{http_code}' -X "$1" "${datos[@]}" "$BASE$2")
+  CODIGO=$(curl -s -o "$CUERPO" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOKEN" "${datos[@]}" "$BASE$2")
 }
 # comprobar "descripción" CODIGO_ESPERADO [expresión jq que debe dar true]
 comprobar() {
@@ -31,6 +35,8 @@ comprobar() {
 campo() { jq -r "$1" "$CUERPO"; }
 
 echo "Probando $BASE"
+TOKEN=$(curl -s -H 'Content-Type: application/json' --data "{\"email\":\"$BIB_EMAIL\",\"password\":\"$BIB_PASSWORD\"}" "$BASE/api/auth/login" | jq -r '.token // empty')
+[ -z "$TOKEN" ] && { echo "No se pudo iniciar sesión como bibliotecario"; exit 1; }
 echo "--- Estado"
 llamar GET /api/estado;                       comprobar "GET /api/estado" 200 '.versionMysql != null'
 CAB=$(curl -s -D - -o /dev/null "$BASE/api/autores/999999" | tr -d '\r' | grep -i '^X-Alumno:')

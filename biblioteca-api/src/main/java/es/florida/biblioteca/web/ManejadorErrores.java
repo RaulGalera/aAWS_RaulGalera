@@ -1,10 +1,17 @@
 package es.florida.biblioteca.web;
 
+import es.florida.biblioteca.excepcion.AccesoDenegadoException;
 import es.florida.biblioteca.excepcion.ConflictoException;
+import es.florida.biblioteca.excepcion.CredencialesInvalidasException;
 import es.florida.biblioteca.excepcion.DatosInvalidosException;
 import es.florida.biblioteca.excepcion.RecursoNoEncontradoException;
 import es.florida.biblioteca.modelo.ErrorRespuesta;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.AuthenticationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -52,6 +59,39 @@ public class ManejadorErrores {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorRespuesta> integridad(DataIntegrityViolationException e, HttpServletRequest pet) {
         return respuesta(HttpStatus.CONFLICT, "La operación viola una restricción de la base de datos", pet, List.of());
+    }
+
+    // ---------------------------------------------------------------- aJWT · 401 / 403
+
+    /** Login fallido: mismo mensaje exista o no el email. */
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    public ResponseEntity<ErrorRespuesta> credenciales(CredencialesInvalidasException e, HttpServletRequest pet,
+                                                       HttpServletResponse resp) {
+        resp.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        return respuesta(HttpStatus.UNAUTHORIZED, e.getMessage(), pet, List.of());
+    }
+
+    /** Sin token, token mal formado, con la firma alterada o caducado (llega desde el AuthenticationEntryPoint). */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorRespuesta> noAutenticado(AuthenticationException e, HttpServletRequest pet,
+                                                        HttpServletResponse resp) {
+        resp.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        String mensaje = e instanceof InsufficientAuthenticationException
+                ? "Hace falta un token: cabecera Authorization: Bearer <token>"
+                : "El token no es válido o ha caducado";
+        return respuesta(HttpStatus.UNAUTHORIZED, mensaje, pet, List.of());
+    }
+
+    /** Autorización por función: el rol del token no basta para esta ruta. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorRespuesta> sinPermiso(AccessDeniedException e, HttpServletRequest pet) {
+        return respuesta(HttpStatus.FORBIDDEN, "Tu rol no tiene permiso para esta operación", pet, List.of());
+    }
+
+    /** Autorización por objeto: un socio intenta acceder a datos de otro. */
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorRespuesta> ajeno(AccesoDenegadoException e, HttpServletRequest pet) {
+        return respuesta(HttpStatus.FORBIDDEN, e.getMessage(), pet, List.of());
     }
 
     @ExceptionHandler(DatosInvalidosException.class)
