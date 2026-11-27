@@ -7,6 +7,7 @@ import es.florida.biblioteca.excepcion.RecursoNoEncontradoException;
 import es.florida.biblioteca.modelo.Prestamo;
 import es.florida.biblioteca.modelo.Socio;
 import es.florida.biblioteca.modelo.SocioPeticion;
+import es.florida.biblioteca.seguridad.UsuarioActual;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +34,15 @@ public class SocioServicio {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el socio " + id));
     }
 
-    public List<Prestamo> prestamosDe(int id) {
+    /** B4.2 · Ficha de un socio: el bibliotecario ve cualquiera; un socio, solo la suya (403). */
+    public Socio obtener(int id, UsuarioActual actual) {
+        actual.comprobarAccesoASocio(id);
+        return obtener(id);
+    }
+
+    /** B4.2 · Préstamos de un socio: misma regla que la ficha. */
+    public List<Prestamo> prestamosDe(int id, UsuarioActual actual) {
+        actual.comprobarAccesoASocio(id);
         if (!socioDao.existe(id)) {
             throw new RecursoNoEncontradoException("No existe el socio " + id);
         }

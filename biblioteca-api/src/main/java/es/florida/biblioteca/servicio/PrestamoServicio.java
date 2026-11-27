@@ -4,12 +4,14 @@ import es.florida.biblioteca.config.BibliotecaProperties;
 import es.florida.biblioteca.dao.LibroDao;
 import es.florida.biblioteca.dao.PrestamoDao;
 import es.florida.biblioteca.dao.SocioDao;
+import es.florida.biblioteca.excepcion.AccesoDenegadoException;
 import es.florida.biblioteca.excepcion.ConflictoException;
 import es.florida.biblioteca.excepcion.DatosInvalidosException;
 import es.florida.biblioteca.excepcion.RecursoNoEncontradoException;
 import es.florida.biblioteca.modelo.EstadoPrestamo;
 import es.florida.biblioteca.modelo.Prestamo;
 import es.florida.biblioteca.modelo.PrestamoPeticion;
+import es.florida.biblioteca.seguridad.UsuarioActual;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,38 @@ public class PrestamoServicio {
     public Prestamo obtener(int id) {
         return prestamoDao.buscarPorId(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el préstamo " + id));
+    }
+
+    /** B4.2 · Un préstamo concreto: el bibliotecario o el socio del préstamo (si no, 403). */
+    public Prestamo obtener(int id, UsuarioActual actual) {
+        Prestamo prestamo = obtener(id);
+        actual.comprobarAccesoASocio(prestamo.socioId());
+        return prestamo;
+    }
+
+    /**
+     * B4.2 · Alta de un préstamo con autorización por objeto.
+     * El bibliotecario lo registra para cualquier socio (socioId obligatorio en el cuerpo).
+     * Un socio solo para sí mismo: el socioId se toma del TOKEN; si el cuerpo trae otro, 403.
+     */
+    @Transactional
+    public Prestamo crear(PrestamoPeticion peticion, UsuarioActual actual) {
+        Integer socioId;
+        if (actual.esBibliotecario()) {
+            socioId = peticion.socioId();
+            if (socioId == null) {
+                throw new DatosInvalidosException("El socio es obligatorio");
+            }
+        } else {
+            if (peticion.socioId() != null) {
+                actual.comprobarAccesoASocio(peticion.socioId()); // a nombre de otro socio -> 403
+            }
+            socioId = actual.socioId();
+            if (socioId == null) {
+                throw new AccesoDenegadoException("Tu cuenta no está asociada a ningún socio");
+            }
+        }
+        return crear(new PrestamoPeticion(peticion.libroId(), socioId));
     }
 
     /**

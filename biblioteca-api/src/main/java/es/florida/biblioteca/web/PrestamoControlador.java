@@ -4,7 +4,10 @@ import es.florida.biblioteca.excepcion.DatosInvalidosException;
 import es.florida.biblioteca.modelo.EstadoPrestamo;
 import es.florida.biblioteca.modelo.Prestamo;
 import es.florida.biblioteca.modelo.PrestamoPeticion;
+import es.florida.biblioteca.seguridad.UsuarioActual;
 import es.florida.biblioteca.servicio.PrestamoServicio;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,13 +48,14 @@ public class PrestamoControlador {
     }
 
     @GetMapping("/{id}")
-    public Prestamo obtener(@PathVariable int id) {
-        return servicio.obtener(id);
+    public Prestamo obtener(@PathVariable int id, @AuthenticationPrincipal Jwt jwt) {
+        return servicio.obtener(id, UsuarioActual.de(jwt));
     }
 
     @PostMapping
-    public ResponseEntity<Prestamo> crear(@Valid @RequestBody PrestamoPeticion peticion) {
-        Prestamo creado = servicio.crear(peticion);
+    public ResponseEntity<Prestamo> crear(@Valid @RequestBody PrestamoPeticion peticion,
+                                          @AuthenticationPrincipal Jwt jwt) {
+        Prestamo creado = servicio.crear(peticion, UsuarioActual.de(jwt));
         return ResponseEntity.created(AutorControlador.ubicacion(creado.id())).body(creado);
     }
 

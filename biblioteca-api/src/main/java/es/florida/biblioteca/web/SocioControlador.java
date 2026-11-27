@@ -3,7 +3,10 @@ package es.florida.biblioteca.web;
 import es.florida.biblioteca.modelo.Prestamo;
 import es.florida.biblioteca.modelo.Socio;
 import es.florida.biblioteca.modelo.SocioPeticion;
+import es.florida.biblioteca.seguridad.UsuarioActual;
 import es.florida.biblioteca.servicio.SocioServicio;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,13 +36,13 @@ public class SocioControlador {
     }
 
     @GetMapping("/{id}")
-    public Socio obtener(@PathVariable int id) {
-        return servicio.obtener(id);
+    public Socio obtener(@PathVariable int id, @AuthenticationPrincipal Jwt jwt) {
+        return servicio.obtener(id, UsuarioActual.de(jwt));
     }
 
     @GetMapping("/{id}/prestamos")
-    public List<Prestamo> prestamos(@PathVariable int id) {
-        return servicio.prestamosDe(id);
+    public List<Prestamo> prestamos(@PathVariable int id, @AuthenticationPrincipal Jwt jwt) {
+        return servicio.prestamosDe(id, UsuarioActual.de(jwt));
     }
 
     @PostMapping
