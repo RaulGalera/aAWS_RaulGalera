@@ -17,7 +17,8 @@ public record JwtProperties(String secreto, int minutos) {
     public static final int BYTES_MINIMOS = 32; // 256 bits: lo que exige HS256
 
     public JwtProperties {
-        if (secreto == null || secreto.isBlank()) {
+        // Si la variable no existe, Spring puede dejar el placeholder sin resolver tal cual: también es "falta"
+        if (secreto == null || secreto.isBlank() || secreto.startsWith("${")) {
             throw new IllegalArgumentException("Falta biblioteca.jwt.secreto (variable BIBLIOTECA_JWT_SECRETO)");
         }
         if (secreto.getBytes(StandardCharsets.UTF_8).length < BYTES_MINIMOS) {
