@@ -17,6 +17,9 @@ public interface SocioDao {
 
     boolean existeEmail(String email, Integer excluirId);
 
+    /** aJWT · id del socio con ese email (sin distinguir mayúsculas), para el registro. */
+    Optional<Integer> buscarIdPorEmail(String email);
+
     int insertar(SocioPeticion datos, LocalDate fechaAlta);
 
     boolean actualizar(int id, SocioPeticion datos);

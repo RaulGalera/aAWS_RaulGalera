@@ -68,6 +68,14 @@ public class JdbcSocioDao implements SocioDao {
     }
 
     @Override
+    public Optional<Integer> buscarIdPorEmail(String email) {
+        return jdbc.sql("SELECT id FROM socio WHERE LOWER(email) = LOWER(:email)")
+                .param("email", email)
+                .query(Integer.class)
+                .optional();
+    }
+
+    @Override
     public int insertar(SocioPeticion datos, LocalDate fechaAlta) {
         KeyHolder clave = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO socio (nombre, email, fecha_alta) VALUES (:nombre, :email, :alta)")
